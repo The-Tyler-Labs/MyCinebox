@@ -1160,7 +1160,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.103';
+const APP_VERSION='v1.7.114';
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
 // On supprime tout ancien bouton d'ajout qui aurait été injecté dans l'écran Recherche.
@@ -4014,8 +4014,9 @@ let multiSearchFilter='all';
 function rechercherCollectionDepuisOngletRecherche(requete){
   const q=(requete||'').trim();
   if(!q) return [];
-  return films.filter(f=>[f.titre,f.titreAlt].filter(Boolean).some(t=>correspondRechercheTitre(q,t)))
-    .sort((a,b)=>scoreRechercheSouple(q,b.titre||'')-scoreRechercheSouple(q,a.titre||''));
+  const strict=films.filter(f=>[f.titre,f.titreAlt].filter(Boolean).some(t=>correspondRechercheTitre(q,t)));
+  const score=f=>Math.max(...[f.titre,f.titreAlt].filter(Boolean).map(t=>scoreRechercheSouple(q,t)));
+  return (strict.length?strict:films.filter(f=>score(f)>=0)).sort((a,b)=>score(b)-score(a));
 }
 
 function renderResultatsCollectionRecherche(requete,trouves){
@@ -4156,11 +4157,38 @@ async function searchTmdbMulti(forcerAjout=false){
     // on envoie la phrase complète et on n'élimine jamais un résultat renvoyé par TMDB.
     // Une seconde requête sans les articles sert uniquement de secours pour certains titres français.
     const variantes=variantesRequeteTmdb(q);
-    const reponses=await Promise.all(variantes.map(v=>{
+    const chercherVariantes=vs=>Promise.all(vs.map(v=>{
       const url=TMDB_API+'/search/multi?api_key='+encodeURIComponent(apiKey)+'&query='+encodeURIComponent(v)+'&language=fr-FR&include_adult=false';
       return tmdbFetchJson(url,15000);
     }));
+    let reponses=await chercherVariantes(variantes);
     if(searchId!==tmdbSearchSequence) return;
+    if(!reponses.some(d=>(d.results||[]).length)){
+      const mots=normaliserRecherche(q).split(' ').filter(Boolean);
+      const secours=new Set();
+      for(let k=0;k<mots.length;k++){
+        const m=mots[k];if(m.length<4)continue;
+        for(let i=0;i<m.length-1;i++){
+          const copie=mots.slice();copie[k]=m.slice(0,i)+m[i+1]+m[i]+m.slice(i+2);secours.add(copie.join(' '));
+        }
+        for(let i=0;i<m.length;i++){
+          const copie=mots.slice();copie[k]=m.slice(0,i)+m.slice(i+1);secours.add(copie.join(' '));
+        }
+      }
+      // D'abord les inversions / lettres en trop du dernier mot, puis un préfixe multi-mots.
+      const candidats=[...secours].filter(v=>!variantes.includes(v)).sort((a,b)=>Number(b.startsWith(mots.slice(0,-1).join(' ')))-Number(a.startsWith(mots.slice(0,-1).join(' ')))).slice(0,24);
+      for(let i=0;i<candidats.length&&!reponses.some(d=>(d.results||[]).length);i+=6){
+        if(searchId!==tmdbSearchSequence)return;
+        const lot=await Promise.allSettled(candidats.slice(i,i+6).map(v=>chercherVariantes([v]).then(x=>x[0])));
+        reponses.push(...lot.filter(x=>x.status==='fulfilled').map(x=>x.value));
+      }
+      if(!reponses.some(d=>(d.results||[]).length)&&mots.length>1){
+        const prefixe=mots.slice(0,-1).join(' ');
+        if(prefixe.length>=3)reponses.push(...await chercherVariantes([prefixe]));
+      }
+      if(searchId!==tmdbSearchSequence)return;
+      if(reponses.some(d=>(d.results||[]).length)&&info)info.textContent='Résultats approchants — recherche TMDB avec correction des fautes';
+    }
     const fusion=new Map();
     reponses.forEach((data,indice)=>(data.results||[]).forEach((item,position)=>{
       if(!['movie','tv','person'].includes(item.media_type)) return;
@@ -6633,7 +6661,10 @@ function scoreCorrespondanceMot(motQ,motT){
   if(motQ.length>=4&&motT.length>=4&&(motT.includes(motQ)||motQ.includes(motT))&&Math.min(motQ.length,motT.length)>=Math.ceil(Math.max(motQ.length,motT.length)*0.7)) return 90;
   const max=Math.max(motQ.length,motT.length);
   const tolerance=max>=9?2:max>=5?1:0;
-  const distance=distanceLevenshtein(motQ,motT);
+  let distance=distanceLevenshtein(motQ,motT);
+  for(let i=0;i<motQ.length-1;i++){
+    if(motQ.slice(0,i)+motQ[i+1]+motQ[i]+motQ.slice(i+2)===motT){distance=1;break;}
+  }
   if(tolerance>0&&motQ[0]===motT[0]&&Math.abs(motQ.length-motT.length)<=tolerance&&distance<=tolerance) return 80-distance*10;
   return 0;
 }
