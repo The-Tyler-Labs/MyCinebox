@@ -1041,6 +1041,12 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
             <option value="">Tous les sous-genres</option>
           </select>
         </label>
+        <label style="font-size:12px;color:var(--text2)">Saga / collection (facultatif)
+          <select class="version-input" id="soiree-saga" onchange="modifierPrefsSoiree()" style="display:block;width:100%;margin-top:5px"><option value="">Toutes les sagas</option><option value="__avec__">Dans une saga uniquement</option><option value="__sans__">Hors saga uniquement</option></select>
+        </label>
+        <label style="font-size:12px;color:var(--text2)">Filmographie (facultatif)
+          <select class="version-input" id="soiree-filmo" onchange="modifierPrefsSoiree()" style="display:block;width:100%;margin-top:5px"><option value="">Tous les acteurs et réalisateurs</option></select>
+        </label>
         <label style="font-size:12px;color:var(--text2)">Durée
           <select class="version-input" id="soiree-duree" onchange="modifierPrefsSoiree()" style="display:block;width:100%;margin-top:5px">
             <option value="0">Sans limite</option><option value="90">90 min maximum</option>
@@ -1165,7 +1171,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.116';
+const APP_VERSION='v1.7.117';
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
 // On supprime tout ancien bouton d'ajout qui aurait été injecté dans l'écran Recherche.
@@ -5086,7 +5092,7 @@ async function ouvrirFicheFilmDepuisFilmo(tmdbId,type){
 
 // Recommandations locales : pas de spoilers, pas de facture API, pas de fausse IA connectée.
 const SOIREE_CLE='mycinebox_soiree_v102';
-const SOIREE_DEFAUT={genre:'surprise',sousGenre:'',duree:'0',possede:true,dejavus:false,rapide:false,fournisseur:'local'};
+const SOIREE_DEFAUT={genre:'surprise',sousGenre:'',saga:'',filmo:'',duree:'0',possede:true,dejavus:false,rapide:false,fournisseur:'local'};
 let _soireeDerniereSelection=[];
 function preferencesSoiree(){
   try{
@@ -5115,9 +5121,31 @@ function actualiserSousGenresSoiree(selection){
   }
   select.value=tags.has(ancien)?ancien:'';
 }
+function sagasFilmSoiree(f){
+ return [...new Set([...(Array.isArray(f.sagas)?f.sagas:[]),f.saga].filter(Boolean).map(x=>String(x).trim()).filter(Boolean))];
+}
+function personnesFilmSoiree(f){
+ const noms=v=>(Array.isArray(v)?v:String(v||'').split(',')).map(x=>String(x?.name||x).trim()).filter(Boolean);
+ return [...new Set([...noms(f.casting),...noms(f.castingDetails||[]),...noms(f.realisateur)])];
+}
+function actualiserCollectionsSoiree(p){
+ const saga=document.getElementById('soiree-saga'),filmo=document.getElementById('soiree-filmo');
+ const sagas=new Map(),personnes=new Map();
+ for(const f of films){
+  if(!f||!['films','animation'].includes(f.categorie))continue;
+  for(const n of sagasFilmSoiree(f))sagas.set(normaliser(n),n);
+  for(const n of personnesFilmSoiree(f))personnes.set(normaliser(n),n);
+ }
+ saga.replaceChildren(new Option('Toutes les sagas',''),new Option('Dans une saga uniquement','__avec__'),new Option('Hors saga uniquement','__sans__'));
+ filmo.replaceChildren(new Option('Tous les acteurs et réalisateurs',''));
+ for(const [k,n] of [...sagas].sort((a,b)=>a[1].localeCompare(b[1],'fr')))saga.add(new Option(n,'saga:'+k));
+ for(const [k,n] of [...personnes].sort((a,b)=>a[1].localeCompare(b[1],'fr')))filmo.add(new Option(n,k));
+ saga.value=p.saga||'';if(saga.selectedIndex<0)saga.value='';
+ filmo.value=p.filmo||'';if(filmo.selectedIndex<0)filmo.value='';
+}
 function modifierPrefsSoiree(){
   const el=id=>document.getElementById('soiree-'+id);
-  const p={genre:el('genre').value,sousGenre:el('sousgenre').value,duree:el('duree').value,possede:el('possede').checked,
+  const p={genre:el('genre').value,sousGenre:el('sousgenre').value,saga:el('saga').value,filmo:el('filmo').value,duree:el('duree').value,possede:el('possede').checked,
     dejavus:el('dejavus').checked,rapide:el('rapide').checked,fournisseur:el('fournisseur').value};
   try{localStorage.setItem(SOIREE_CLE,JSON.stringify(p));}catch(_){}
   const message=document.getElementById('soiree-info-moteur');
@@ -5131,6 +5159,7 @@ function ouvrirChoixSoiree(){
   const el=id=>document.getElementById('soiree-'+id);
   ['genre','duree','fournisseur'].forEach(k=>{el(k).value=p[k];});
   actualiserSousGenresSoiree(p.sousGenre);
+  actualiserCollectionsSoiree(p);
   ['possede','dejavus','rapide'].forEach(k=>{el(k).checked=!!p[k];});
   document.getElementById('soiree-resultats').replaceChildren();
   modifierPrefsSoiree();
@@ -5171,6 +5200,11 @@ function candidatsSoiree(p){
     if(!p.dejavus&&(filmAStatut(f,'vu')||f.estVu||(Array.isArray(f.visionnages)&&f.visionnages.length)))return [];
     const duree=Number(f.duree)||0;
     if(max&&duree>max)return [];
+    const sagas=sagasFilmSoiree(f);
+    if(p.saga==='__avec__'&&!sagas.length)return [];
+    if(p.saga==='__sans__'&&sagas.length)return [];
+    if(p.saga?.startsWith('saga:')&&!sagas.some(n=>normaliser(n)===p.saga.slice(5)))return [];
+    if(p.filmo&&!personnesFilmSoiree(f).some(n=>normaliser(n)===p.filmo))return [];
     if(p.sousGenre&&!sousGenresFilmSoiree(f).some(g=>normaliser(g)===p.sousGenre))return [];
     const match=critereFilmSoiree(f,p.genre);
     if(!match.oui)return [];
@@ -5200,7 +5234,7 @@ async function lancerChoixSoiree(){
   if(!candidats.length){
     const msg=document.createElement('p');
     msg.style.cssText='font-size:13px;color:var(--text2);background:var(--surface2);padding:12px;border-radius:9px';
-    msg.textContent='Aucun film ne correspond. Change le genre, le sous-genre, la durée ou les filtres de disponibilité.';
+    msg.textContent='Aucun film ne correspond. Change le genre, le sous-genre, la saga, la filmographie, la durée ou les filtres de disponibilité.';
     host.append(msg);return;
   }
   let pool=candidats.filter(x=>!_soireeDerniereSelection.includes(String(x.f.id)));
