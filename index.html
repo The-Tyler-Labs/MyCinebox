@@ -367,6 +367,11 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 #meme-delire-body .meme-delire-result{min-width:0;height:100%;margin-bottom:0!important}
 #meme-delire-body .meme-delire-result img{flex-shrink:0}
 #meme-delire-body .meme-delire-result>span{min-width:0;overflow-wrap:anywhere}
+/* État de connexion Drive, indépendant de la page active et de la date de sauvegarde. */
+#nav-drive.drive-connected{background:#0f9d58!important;color:#fff!important;border-radius:8px}
+#nav-drive.drive-connected svg{fill:currentColor!important;color:#fff!important}
+#nav-drive.drive-connected #nav-drive-date{color:#fff!important;opacity:1}
+#nav-drive:not(.drive-connected){background:transparent!important;color:var(--text2)!important}
 </style>
 
 </head>
@@ -1155,7 +1160,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <button class="nav-btn" id="nav-settings" onclick="goPage('settings')">
     <svg viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>Paramètres
   </button>
-  <button class="nav-btn" id="nav-drive" onclick="sauvegarderDrive(false)" title="Sauvegarder sur Drive">
+  <button class="nav-btn" id="nav-drive" onclick="sauvegarderDrive(false)" title="Drive : non connecté" aria-label="Drive : non connecté">
     <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>Drive
     <div id="nav-drive-date" style="font-size:10px;color:#fff;margin-top:2px;line-height:1;font-weight:400;opacity:0.7"></div>
   </button>
@@ -1171,7 +1176,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.117';
+const APP_VERSION='v1.7.118';
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
 // On supprime tout ancien bouton d'ajout qui aurait été injecté dans l'écran Recherche.
@@ -7137,7 +7142,15 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 
+function actualiserBoutonDrive(connected){
+ const btn=document.getElementById('nav-drive');
+ if(!btn)return;
+ btn.classList.toggle('drive-connected',!!connected);
+ btn.title=connected?'Google Drive connecté — sauvegarder':'Google Drive non connecté — reconnexion nécessaire';
+ btn.setAttribute('aria-label',btn.title);
+}
 function afficherEtatGoogleDeconnecte(message='Reconnexion Google nécessaire'){
+  actualiserBoutonDrive(false);
   const status=document.getElementById('drive-status');
   if(status) status.textContent='⚠️ '+message;
   const signin=document.getElementById('btn-google-signin'); if(signin) signin.style.display='block';
@@ -8327,6 +8340,7 @@ let classicAccount=null;
 classicSession.subscribe(state=>{
   _googleToken=state.status==='connected'?classicSession.token?.accessToken:null;
   const connected=!!_googleToken;
+  actualiserBoutonDrive(connected);
   if(!connected) clearTimeout(_driveAutoSaveTimer);
   document.getElementById('google-user-info').style.display=connected?'flex':'none';
   const sign=document.getElementById('btn-google-signin');
