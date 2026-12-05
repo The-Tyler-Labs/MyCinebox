@@ -1028,12 +1028,17 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     <div class="modal-body" style="padding:14px 16px">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:12px">
         <label style="font-size:12px;color:var(--text2)">Genre ou ambiance
-          <select class="version-input" id="soiree-genre" onchange="modifierPrefsSoiree()" style="display:block;width:100%;margin-top:5px">
+          <select class="version-input" id="soiree-genre" onchange="actualiserSousGenresSoiree();modifierPrefsSoiree()" style="display:block;width:100%;margin-top:5px">
             <option value="surprise">🎲 Surprends-moi</option><option value="whodunit">🕵️ Whodunit</option>
             <option value="thriller">🔍 Thriller / suspense</option><option value="horreur">🩸 Horreur</option>
             <option value="slasher">🔪 Slasher</option><option value="comedie">😂 Comédie</option>
             <option value="action">💥 Action</option><option value="scifi">🚀 Science-fiction</option>
             <option value="policier">👮 Policier</option><option value="animation">🎨 Animation</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--text2)">Sous-genre (facultatif)
+          <select class="version-input" id="soiree-sousgenre" onchange="modifierPrefsSoiree()" style="display:block;width:100%;margin-top:5px">
+            <option value="">Tous les sous-genres</option>
           </select>
         </label>
         <label style="font-size:12px;color:var(--text2)">Durée
@@ -1160,7 +1165,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.114';
+const APP_VERSION='v1.7.116';
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
 // On supprime tout ancien bouton d'ajout qui aurait été injecté dans l'écran Recherche.
@@ -5081,7 +5086,7 @@ async function ouvrirFicheFilmDepuisFilmo(tmdbId,type){
 
 // Recommandations locales : pas de spoilers, pas de facture API, pas de fausse IA connectée.
 const SOIREE_CLE='mycinebox_soiree_v102';
-const SOIREE_DEFAUT={genre:'surprise',duree:'0',possede:true,dejavus:false,rapide:false,fournisseur:'local'};
+const SOIREE_DEFAUT={genre:'surprise',sousGenre:'',duree:'0',possede:true,dejavus:false,rapide:false,fournisseur:'local'};
 let _soireeDerniereSelection=[];
 function preferencesSoiree(){
   try{
@@ -5089,9 +5094,30 @@ function preferencesSoiree(){
     return {...SOIREE_DEFAUT,...(p&&typeof p==='object'?p:{})};
   }catch(_){return {...SOIREE_DEFAUT};}
 }
+function sousGenresFilmSoiree(f){
+  return (Array.isArray(f.sousGenres)?f.sousGenres:String(f.sousGenres||'').split(',')).map(g=>String(g).trim()).filter(Boolean);
+}
+function actualiserSousGenresSoiree(selection){
+  const select=document.getElementById('soiree-sousgenre');
+  const genre=document.getElementById('soiree-genre').value;
+  const ancien=selection===undefined?select.value:selection;
+  const tags=new Map();
+  for(const f of films){
+    if(!f||!['films','animation'].includes(f.categorie)||!critereFilmSoiree(f,genre).oui)continue;
+    for(const tag of sousGenresFilmSoiree(f)){
+      const key=normaliser(tag);
+      if(key&&!tags.has(key))tags.set(key,tag);
+    }
+  }
+  select.replaceChildren(new Option('Tous les sous-genres',''));
+  for(const [key,label] of [...tags].sort((a,b)=>a[1].localeCompare(b[1],'fr',{sensitivity:'base'}))){
+    select.add(new Option(label,key));
+  }
+  select.value=tags.has(ancien)?ancien:'';
+}
 function modifierPrefsSoiree(){
   const el=id=>document.getElementById('soiree-'+id);
-  const p={genre:el('genre').value,duree:el('duree').value,possede:el('possede').checked,
+  const p={genre:el('genre').value,sousGenre:el('sousgenre').value,duree:el('duree').value,possede:el('possede').checked,
     dejavus:el('dejavus').checked,rapide:el('rapide').checked,fournisseur:el('fournisseur').value};
   try{localStorage.setItem(SOIREE_CLE,JSON.stringify(p));}catch(_){}
   const message=document.getElementById('soiree-info-moteur');
@@ -5104,6 +5130,7 @@ function ouvrirChoixSoiree(){
   const p=preferencesSoiree();
   const el=id=>document.getElementById('soiree-'+id);
   ['genre','duree','fournisseur'].forEach(k=>{el(k).value=p[k];});
+  actualiserSousGenresSoiree(p.sousGenre);
   ['possede','dejavus','rapide'].forEach(k=>{el(k).checked=!!p[k];});
   document.getElementById('soiree-resultats').replaceChildren();
   modifierPrefsSoiree();
@@ -5144,6 +5171,7 @@ function candidatsSoiree(p){
     if(!p.dejavus&&(filmAStatut(f,'vu')||f.estVu||(Array.isArray(f.visionnages)&&f.visionnages.length)))return [];
     const duree=Number(f.duree)||0;
     if(max&&duree>max)return [];
+    if(p.sousGenre&&!sousGenresFilmSoiree(f).some(g=>normaliser(g)===p.sousGenre))return [];
     const match=critereFilmSoiree(f,p.genre);
     if(!match.oui)return [];
     let score=match.bonus+Math.random()*6;
@@ -5160,7 +5188,7 @@ function candidatsSoiree(p){
       }else if(duree>0&&duree<=100){score+=2;rythme='Durée courte (rythme non vérifié)';}
       else rythme='Rythme inconnu';
     }
-    return [{f,score,raison:match.raison,rythme}];
+    return [{f,score,raison:p.sousGenre?'Sous-genre : '+sousGenresFilmSoiree(f).find(g=>normaliser(g)===p.sousGenre):match.raison,rythme}];
   }).sort((a,b)=>b.score-a.score);
 }
 async function lancerChoixSoiree(){
@@ -5172,7 +5200,7 @@ async function lancerChoixSoiree(){
   if(!candidats.length){
     const msg=document.createElement('p');
     msg.style.cssText='font-size:13px;color:var(--text2);background:var(--surface2);padding:12px;border-radius:9px';
-    msg.textContent='Aucun film ne correspond. Change le genre, la durée ou les filtres de disponibilité.';
+    msg.textContent='Aucun film ne correspond. Change le genre, le sous-genre, la durée ou les filtres de disponibilité.';
     host.append(msg);return;
   }
   let pool=candidats.filter(x=>!_soireeDerniereSelection.includes(String(x.f.id)));
