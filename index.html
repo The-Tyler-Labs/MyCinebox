@@ -721,6 +721,24 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
         </div>
       </div>
       <div class="input-group"><label>Titre *</label><input type="text" id="manual-titre" placeholder="Titre"></div>
+      <details id="manual-tv" style="margin:12px 0;padding:12px;border:1px solid #555;border-radius:10px">
+        <summary style="cursor:pointer">📺 Documentaire / reportage TV — recherche et import</summary>
+        <div class="input-group"><label>Source de recherche</label><select id="manual-tv-source" style="width:100%;padding:8px"><option value="">Internet (toutes chaînes)</option><option value="arte.tv">Arte</option><option value="france.tv">France TV</option><option value="tf1.fr">TF1</option><option value="m6plus.m6.fr">M6+</option><option value="rmcbfmplay.com">RMC / BFM</option><option value="canalplus.com">Canal+</option></select></div>
+        <button type="button" class="btn" onclick="chercherDocTV()">🔎 Rechercher le titre sur le web</button>
+        <div class="input-group"><label>Lien replay / page officielle</label><input type="url" id="manual-replay" placeholder="https://www.arte.tv/…"></div>
+        <button type="button" class="btn" onclick="importerDocTV(this)">Importer les informations du lien</button>
+        <p id="manual-tv-message" style="font-size:12px;color:var(--text2);margin:8px 0" aria-live="polite">Si le site bloque l'import, complète les champs manuellement.</p>
+        <div class="input-group"><label>Type (facultatif)</label><select id="manual-format" style="width:100%;padding:8px"><option value="">Non précisé</option><option>Documentaire</option><option>Reportage</option><option>Enquête</option><option>Magazine TV</option></select></div>
+        <div class="input-group"><label>Chaîne / plateforme</label><input id="manual-chaine" placeholder="Arte, M6…"></div>
+        <div class="input-group"><label>Émission / collection</label><input id="manual-emission" placeholder="Capital, Envoyé spécial…"></div>
+        <div class="input-group"><label>Date de diffusion</label><input type="date" id="manual-diffusion"></div>
+        <div class="input-group"><label>Replay disponible jusqu'au</label><input type="date" id="manual-expiration"></div>
+        <label><input type="checkbox" id="manual-avoir"> Ajouter à « À voir » (sans fichier vidéo)</label>
+      </details>
+      <div class="input-group"><label>Résumé</label><textarea id="manual-resume" rows="4" style="width:100%;background:var(--surface2);color:var(--text);padding:8px;border:1px solid #555;border-radius:8px"></textarea></div>
+      <div class="input-group"><label>Durée (minutes)</label><input type="number" min="1" id="manual-duree"></div>
+      <div class="input-group"><label>URL de l’illustration</label><input type="url" id="manual-affiche" placeholder="https://…"></div>
+      <div class="input-group"><label>Sous-genres</label><input id="manual-sousgenres" placeholder="Technologie, société…"></div>
       <div class="input-group"><label>Année</label><input type="number" id="manual-annee" placeholder="2024"></div>
       <div class="input-group"><label>Genres</label><input type="text" id="manual-genres" placeholder="Action, Thriller..."></div>
       <div class="input-group"><label>Nationalité</label><input type="text" id="manual-nationalite" placeholder="Américain, Français..."></div>
@@ -1185,7 +1203,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.120';
+const APP_VERSION='v1.7.121';
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
 // On supprime tout ancien bouton d'ajout qui aurait été injecté dans l'écran Recherche.
@@ -3409,6 +3427,7 @@ function afficherDetail(f){
     +'<button class="btn btn-primary btn-sm" onclick="ajouterGenre('+f.id+')">+</button>'
     +'</div>'
     +'</div>'
+    +(f.tv?'<div style="padding:10px;margin-bottom:12px;border:1px solid #555;border-radius:8px">'+[f.tv.format,f.tv.chaine,f.tv.emission,f.tv.diffusion?'Diffusion : '+f.tv.diffusion:'',f.tv.expiration?'Replay jusqu’au '+f.tv.expiration:''].filter(Boolean).map(v=>'<div>'+esc(String(v))+'</div>').join('')+(urlDocTV(f.tv.replay)?'<a href="'+esc(urlDocTV(f.tv.replay))+'" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:8px">▶ Ouvrir le replay</a>':'')+'</div>':'')
     +(f.resume?'<p class="detail-overview">'+esc(f.resume)+'</p>':'')
     +(f.trailerKey
       ?'<a href="https://www.youtube.com/watch?v='+f.trailerKey+'" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:10px;background:#c0392b;color:#fff;border-radius:10px;padding:12px;margin-bottom:16px;text-decoration:none;font-weight:bold;font-size:14px">'
@@ -5340,11 +5359,64 @@ function setManuelType(type,btn){
   btn.classList.add('active');
 }
 
+function urlDocTV(v){
+  try{const u=new URL(String(v||'').trim());return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:'';}catch(_){return '';}
+}
+function choisirDocTV(){
+  const b=document.querySelector('#panel-manuel [data-type="documentaires"]');
+  if(b)setManuelType('documentaires',b);
+  document.getElementById('manual-tv').open=true;
+}
+function chercherDocTV(){
+  const q=document.getElementById('manual-titre').value.trim();
+  if(!q){snack('⚠️ Saisis le titre du documentaire');return;}
+  choisirDocTV();
+  const site=document.getElementById('manual-tv-source').value;
+  window.open('https://www.google.com/search?q='+encodeURIComponent(q+(site?' site:'+site:' documentaire reportage replay')),'_blank','noopener,noreferrer');
+}
+async function importerDocTV(btn){
+  const u=urlDocTV(document.getElementById('manual-replay').value);
+  if(!u){snack('⚠️ Lien HTTP(S) invalide');return;}
+  choisirDocTV();
+  const msg=document.getElementById('manual-tv-message');
+  const put=(id,v)=>{const el=document.getElementById(id);if(v&&!el.value)el.value=String(v);};
+  const host=new URL(u).hostname;
+  const channels=[['arte.tv','Arte'],['france.tv','France TV'],['tf1.fr','TF1'],['m6.fr','M6+'],['rmcbfmplay.com','RMC / BFM'],['canalplus.com','Canal+']];
+  const ch=channels.find(([d])=>host===d||host.endsWith('.'+d));
+  if(ch)put('manual-chaine',ch[1]);
+  btn.disabled=true;msg.textContent='Lecture des métadonnées…';
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+  try{
+    const response=await fetch(u,{signal:controller.signal,credentials:'omit'});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+    const meta=k=>doc.querySelector('meta[property="'+k+'"],meta[name="'+k+'"]')?.content||'';
+    const nodes=[];
+    const visit=x=>{if(Array.isArray(x))x.forEach(visit);else if(x&&typeof x==='object'){nodes.push(x);if(x['@graph'])visit(x['@graph']);if(x.mainEntity)visit(x.mainEntity);}};
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach(el=>{try{visit(JSON.parse(el.textContent));}catch(_){}});
+    const v=nodes.find(x=>[].concat(x['@type']||[]).some(t=>['VideoObject','Movie','TVEpisode','TVSeries'].includes(t)))||{};
+    put('manual-titre',v.name||meta('og:title')||doc.title);
+    put('manual-resume',v.description||meta('og:description')||meta('description'));
+    const img=v.thumbnailUrl||v.image||meta('og:image');const raw=Array.isArray(img)?img[0]:img;
+    if(raw){try{put('manual-affiche',urlDocTV(new URL(typeof raw==='object'?raw.url:raw,u).href));}catch(_){}}
+    const date=String(v.datePublished||v.uploadDate||'').slice(0,10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(date))put('manual-annee',date.slice(0,4));
+    const duration=String(v.duration||'').match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+    if(duration)put('manual-duree',Math.round(Number(duration[1]||0)*60+Number(duration[2]||0)+Number(duration[3]||0)/60));
+    msg.textContent='Métadonnées lues. Vérifie les informations avant d’ajouter la fiche.';
+  }catch(_){msg.textContent='Import bloqué ou indisponible. Ouvre la page officielle et complète les champs. Le lien et la chaîne sont conservés.';}
+  finally{clearTimeout(timer);btn.disabled=false;}
+}
 function ajouterManuel(){
   const titre=document.getElementById('manual-titre').value.trim();
   if(!titre){snack('⚠️ Le titre est obligatoire');return;}
-  films.push(nouveauFilm({
+  const val=id=>document.getElementById(id).value.trim();
+  const replay=urlDocTV(val('manual-replay')),affiche=urlDocTV(val('manual-affiche'));
+  if((val('manual-replay')&&!replay)||(val('manual-affiche')&&!affiche)){snack('⚠️ Vérifie les URL HTTP(S)');return;}
+  const f=nouveauFilm({
     titre,categorie:manuelType,
+    resume:val('manual-resume'),duree:Math.max(0,Number(val('manual-duree'))||0),affichePath:affiche||null,
+    sousGenres:val('manual-sousgenres'),statut:document.getElementById('manual-avoir').checked?'avoir':'',
     dateSortie:document.getElementById('manual-annee').value.trim(),
     genres:document.getElementById('manual-genres').value.trim(),
     nationalite:document.getElementById('manual-nationalite').value.trim(),
@@ -5352,8 +5424,17 @@ function ajouterManuel(){
     producteur:document.getElementById('manual-producteur').value.trim(),
     scenariste:document.getElementById('manual-scenariste').value.trim(),
     noteManuelle:document.getElementById('manual-note').value.trim()
-  }));
+  });
+  const emission=val('manual-emission');
+  if(emission){f.saga=emission;f.sagas=[emission];}
+  if(replay||val('manual-chaine')||emission||val('manual-format')||val('manual-diffusion')||val('manual-expiration')){
+    f.tv={replay,chaine:val('manual-chaine'),emission,format:val('manual-format'),diffusion:val('manual-diffusion'),expiration:val('manual-expiration')};
+  }
+  films.push(f);
   sauvegarder();
+  ['manual-resume','manual-duree','manual-affiche','manual-sousgenres','manual-replay','manual-chaine','manual-emission','manual-format','manual-diffusion','manual-expiration'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('manual-avoir').checked=false;
+  document.getElementById('manual-tv-message').textContent='Si le site bloque l’import, complète les champs manuellement.';
   ['manual-titre','manual-annee','manual-genres','manual-nationalite','manual-realisateur','manual-producteur','manual-scenariste','manual-note'].forEach(id=>document.getElementById(id).value='');
   snack('✓ "'+titre+'" ajouté !');
 }
