@@ -650,6 +650,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
         <input type="text" id="multi-query" placeholder="Rechercher dans ma collection, puis ajouter si absent..." oninput="programmerRechercheMulti()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchTmdbMulti();}">
         <button class="btn btn-primary" onclick="searchTmdbMulti()">🔍</button>
       </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px"><button class="btn" onclick="ouvrirRechercheDocTV()">📺 Documentaires / reportages TV</button><button class="btn" onclick="ouvrirRechercheDocTV('arte.tv')">Arte</button></div>
       <div id="multi-mode-info" style="display:none;margin:-4px 0 10px;padding:9px 11px;border-radius:9px;font-size:12px"></div>
       <div id="multi-loader" class="loader" style="display:none"><div class="spinner"></div></div>
       <div id="multi-filters" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:10px">
@@ -1203,7 +1204,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.121';
+const APP_VERSION='v1.7.122';
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
 // On supprime tout ancien bouton d'ajout qui aurait été injecté dans l'écran Recherche.
@@ -5367,6 +5368,14 @@ function choisirDocTV(){
   if(b)setManuelType('documentaires',b);
   document.getElementById('manual-tv').open=true;
 }
+function ouvrirRechercheDocTV(site=''){
+  const q=(document.getElementById('multi-query')?.value||'').trim();
+  if(!q){snack('⚠️ Saisis un mot du titre');return;}
+  setSearchTab('manuel');choisirDocTV();
+  document.getElementById('manual-titre').value=q;
+  document.getElementById('manual-tv-source').value=site;
+  chercherDocTV();
+}
 function chercherDocTV(){
   const q=document.getElementById('manual-titre').value.trim();
   if(!q){snack('⚠️ Saisis le titre du documentaire');return;}
@@ -5395,7 +5404,8 @@ async function importerDocTV(btn){
     const visit=x=>{if(Array.isArray(x))x.forEach(visit);else if(x&&typeof x==='object'){nodes.push(x);if(x['@graph'])visit(x['@graph']);if(x.mainEntity)visit(x.mainEntity);}};
     doc.querySelectorAll('script[type="application/ld+json"]').forEach(el=>{try{visit(JSON.parse(el.textContent));}catch(_){}});
     const v=nodes.find(x=>[].concat(x['@type']||[]).some(t=>['VideoObject','Movie','TVEpisode','TVSeries'].includes(t)))||{};
-    put('manual-titre',v.name||meta('og:title')||doc.title);
+    const titreImport=v.name||meta('og:title')||doc.title;
+    if(titreImport)document.getElementById('manual-titre').value=String(titreImport);
     put('manual-resume',v.description||meta('og:description')||meta('description'));
     const img=v.thumbnailUrl||v.image||meta('og:image');const raw=Array.isArray(img)?img[0]:img;
     if(raw){try{put('manual-affiche',urlDocTV(new URL(typeof raw==='object'?raw.url:raw,u).href));}catch(_){}}
