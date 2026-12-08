@@ -497,7 +497,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   </div>
   <div id="coll-sticky" style="position:sticky;top:0;z-index:95;background:var(--bg);padding:8px 0 0">
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <input type="search" placeholder="🔍 Rechercher par titre..." id="search-local"
+      <input type="search" placeholder="🔍 Rechercher par titre, genre ou sous-genre..." id="search-local"
         style="flex:1;background:var(--surface);border:1px solid #333;border-radius:10px;padding:10px 14px;color:#fff;font-size:14px;outline:none"
         oninput="rechercheCollectionAvecFallback()"
         onkeydown="if(event.key==='Enter'){event.preventDefault();rechercheCollectionEnter();}">
@@ -530,7 +530,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     </div>
 
     <!-- Genres rapides : les plus présents, liste complète à la demande -->
-    <div class="quick-genres" id="quick-genres"></div>
+    <div class="quick-genres" id="quick-genres"></div><div style="display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap"><label for="quick-subgenre" style="font-size:12px;color:var(--text2)">Sous-genre :</label><select id="quick-subgenre" style="max-width:100%;padding:7px;background:var(--surface2);color:var(--text);border:1px solid #444;border-radius:8px" onchange="tagFiltres.sousGenre=this.value;tagFiltres.genre='';renderQuickGenres();renderCollection()"></select></div>
 
   </div><!-- /sticky -->
   <div style="padding:0">
@@ -1212,7 +1212,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.123';
+const APP_VERSION='v1.7.124';
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
 // On supprime tout ancien bouton d'ajout qui aurait été injecté dans l'écran Recherche.
@@ -2091,12 +2091,23 @@ function setQuickGenre(genre){
   renderCollection();
 }
 
+function renderQuickSousGenres(){
+  const el=document.getElementById('quick-subgenre');if(!el)return;
+  const src=['films','series','spectacles','documentaires','theatre','animation','humour'].includes(catTab)?films.filter(f=>f.categorie===catTab):films;
+  const noms=[...new Set(src.flatMap(f=>listeSousGenresGlobaux(f)))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const actif=tagFiltres.sousGenre||'';
+  if(actif&&!noms.includes(actif))noms.push(actif);
+  el.replaceChildren(new Option('Tous les sous-genres',''));
+  for(const g of noms)el.add(new Option(g,g));
+  el.value=actif;
+}
 function toggleQuickGenres(){
   quickGenresTous=!quickGenresTous;
   renderQuickGenres();
 }
 
 function renderQuickGenres(){
+  renderQuickSousGenres();
   const box=document.getElementById('quick-genres');
   if(!box) return;
   // Les genres rapides suivent la catégorie choisie (Films, Séries, etc.).
@@ -2224,6 +2235,7 @@ function chargerSuiteCollection(batch=_collectionBatch){
   else if(suite)suite.textContent='Afficher la suite · '+end+' / '+batch.items.length;
 }
 function renderCollection(){
+  renderQuickSousGenres();
   if(reparerIdentifiantsFiches())sauvegarderCollectionIndexedDB(JSON.stringify(films)).catch(e=>console.error('Réparation locale non enregistrée',e));
   const key=cleFiltresCollection();
   const cache=_collectionRenderCache;
@@ -2331,6 +2343,7 @@ function calculerCollection(){
     if(tagFiltres.statut!=='tous'&&!filmAStatut(f,tagFiltres.statut)) return false;
     if(tagFiltres.decennie&&tagFiltres.decennie.size>0){const y=parseInt((f.dateSortie||'').slice(0,4));if(isNaN(y)||!tagFiltres.decennie.has(String(Math.floor(y/10)*10))) return false;}
     if(tagFiltres.annee&&(f.dateSortie||'').slice(0,4)!==tagFiltres.annee) return false;
+    if(tagFiltres.sousGenre&&!listeSousGenresGlobaux(f).some(g=>normaliser(g)===normaliser(tagFiltres.sousGenre))) return false;
     if(tagFiltres.genre&&!normaliser([f.genres,f.sousGenres].filter(Boolean).join(' ')).includes(normaliser(tagFiltres.genre))) return false;
     if(tagFiltres.nationalite&&!(f.pays||[]).includes(tagFiltres.nationalite)) return false;
     if(tagFiltres.qualite&&!(f.qualites||[]).includes(tagFiltres.qualite)) return false;
@@ -2393,6 +2406,7 @@ function calculerCollection(){
   if(tagFiltres.decennie&&tagFiltres.decennie.size>0) actifs.push('Décennie: '+[...tagFiltres.decennie].join(', '));
   if(tagFiltres.annee) actifs.push('Année: '+tagFiltres.annee);
   if(tagFiltres.genre) actifs.push('Genre: '+tagFiltres.genre);
+  if(tagFiltres.sousGenre) actifs.push('Sous-genre: '+tagFiltres.sousGenre);
   if(tagFiltres.nationalite) actifs.push('🌍 '+tagFiltres.nationalite);
   if(tagFiltres.qualite) actifs.push('📀 '+tagFiltres.qualite);
   if(tagFiltres.saga) actifs.push('🎯 '+tagFiltres.saga);
@@ -7655,7 +7669,7 @@ async function chargerDrive(auto=false){
 <script>
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
-    navigator.serviceWorker.register('/MyCinebox/sw.js')
+    navigator.serviceWorker.register('/MyCinebox/sw.js',{updateViaCache:'none'})
       .then(reg=>{
         if(reg&&reg.update) reg.update();
         console.log('Service Worker enregistré');
