@@ -1,6 +1,6 @@
-// MyCinebox v1.7.123 — gestion globale des sous-genres.
+// MyCinebox v1.7.124 — gestion globale des sous-genres.
 // Tout se dépose à la racine du dépôt : sw.js + watchlist.js.
-const CACHE_NAME='mycinebox-v1.7.123';
+const CACHE_NAME='mycinebox-v1.7.124';
 const BASE='/MyCinebox/';
 const SHELL=[BASE,BASE+'index.html',BASE+'manifest.json',BASE+'icon-192.png',BASE+'icon-512.png',BASE+'js/ai-connector.js',BASE+'watchlist.js'];
 function isHtmlRequest(req){
@@ -35,7 +35,7 @@ self.addEventListener('fetch',event=>{
   event.respondWith((async()=>{
     const doc=isHtmlRequest(req);
     try{
-      const response=await fetch(req);
+      const response=await fetch(req,doc?{cache:'no-store'}:undefined);
       const result=doc?await addWatchlist(response):response;
       if(result?.ok){const copy=result.clone();caches.open(CACHE_NAME).then(cache=>cache.put(req,copy)).catch(()=>{});}
       return result;
