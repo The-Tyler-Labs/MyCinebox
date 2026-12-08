@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vidéothèque">
-<title>MyCinebox</title>
+<title>MyCinebox v1.7.126</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -603,6 +603,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
         <span class="sel-count" id="sel-count">0 sélectionné(s)</span>
         <button class="sel-btn" onclick="selTout()" style="background:var(--surface2);color:#fff">Tout</button>
         <button class="sel-btn" onclick="ouvrirModalGenreSelection()" style="background:#1a3a2a;color:#80e080">🎭 Genre</button>
+        <button class="sel-btn" onclick="ouvrirModalSousGenresSelection()" style="background:#234c42;color:#b8ffe1">🏷 Sous-genres</button>
       <button class="sel-btn" onclick="ouvrirModalFusion()" style="background:#2a1a5c;color:#b090ff">🔀 Fusionner</button>
         <button class="sel-btn" onclick="ouvrirModalSagaAssign()" style="background:#1a3a5c;color:#60d0ff">🏷 Saga</button>
         <button class="sel-btn" onclick="selAction('supprimer')" style="background:#5c1a1a;color:#ff6a6a">🗑 Suppr.</button>
@@ -967,6 +968,16 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-sg-selection" onclick="if(event.target===this)fermerModal('modal-sg-selection')">
+<div class="modal-box" style="padding:20px">
+<h3>🏷 Modifier les sous-genres</h3>
+<p id="sg-sel-count" style="margin:10px 0;color:var(--text2)"></p>
+<div class="input-group"><label>Action</label><select id="sg-sel-action" onchange="actualiserSgSelection()" style="width:100%;padding:10px;background:var(--surface2);color:var(--text)"><option value="add">Ajouter un sous-genre</option><option value="replace">Remplacer un sous-genre</option><option value="remove">Supprimer un sous-genre</option></select></div>
+<div class="input-group" id="sg-sel-old-wrap"><label>Sous-genre à modifier</label><select id="sg-sel-old" onchange="actualiserSgSelection()" style="width:100%;padding:10px;background:var(--surface2);color:var(--text)"></select></div>
+<div class="input-group" id="sg-sel-new-wrap"><label>Nouveau sous-genre</label><input id="sg-sel-new" list="sg-sel-options" oninput="actualiserSgSelection()" placeholder="Choisir ou saisir un sous-genre"><datalist id="sg-sel-options"></datalist></div>
+<p id="sg-sel-preview" style="margin:12px 0;color:var(--text2)"></p>
+<div style="display:flex;gap:8px"><button class="btn" onclick="fermerModal('modal-sg-selection')">Annuler</button><button class="btn btn-primary" id="sg-sel-apply" onclick="appliquerSgSelection()">Appliquer</button></div>
+</div></div>
 <!-- MODAL GENRE SELECTION -->
 <div class="modal-overlay" id="modal-genre-selection" onclick="if(event.target===this)fermerModal('modal-genre-selection')">
   <div class="modal-box" style="padding:20px">
@@ -1212,7 +1223,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.125';
+const APP_VERSION='v1.7.126';
 document.title='MyCinebox '+APP_VERSION;
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
@@ -2864,6 +2875,46 @@ function getToutesLesSagas(){
   return [...new Set(films.map(f=>f.saga||'').filter(Boolean))].sort();
 }
 
+
+function sgSelectionCibles(){return films.filter(f=>_selectionIds.has(f.id));}
+function sgSelectionTags(f){return String(f.sousGenres||'').split(',').map(g=>g.trim()).filter(Boolean);}
+function ouvrirModalSousGenresSelection(){
+ const c=sgSelectionCibles();if(!c.length){snack('Sélectionne des fiches d’abord');return;}
+ document.getElementById('sg-sel-count').textContent=c.length+' fiche(s) sélectionnée(s). Les autres sous-genres restent inchangés.';
+ const old=document.getElementById('sg-sel-old'), list=document.getElementById('sg-sel-options');
+ old.replaceChildren(new Option('Choisir un sous-genre',''));list.replaceChildren();
+ for(const g of [...new Set(c.flatMap(sgSelectionTags))].sort())old.add(new Option(g,g));
+ for(const g of getTousSousGenres()){const o=document.createElement('option');o.value=g;list.appendChild(o);}
+ document.getElementById('sg-sel-action').value='add';document.getElementById('sg-sel-new').value='';
+ actualiserSgSelection();document.getElementById('modal-sg-selection').classList.add('open');
+}
+function calculerSgSelection(){
+ const action=document.getElementById('sg-sel-action').value,old=document.getElementById('sg-sel-old').value,n=document.getElementById('sg-sel-new').value.trim();
+ if((action!=='add'&&!old)||(action!=='remove'&&(!n||n.includes(','))))return [];
+ const dest=getTousSousGenres().find(g=>g.toLowerCase()===n.toLowerCase())||n;
+ return sgSelectionCibles().flatMap(f=>{
+  const tags=sgSelectionTags(f);let next=tags.slice();
+  if(action==='add'){if(!tags.some(g=>g.toLowerCase()===dest.toLowerCase()))next.push(dest);}
+  else if(tags.some(g=>g.toLowerCase()===old.toLowerCase())){
+   next=tags.filter(g=>g.toLowerCase()!==old.toLowerCase());
+   if(action==='replace'&&!next.some(g=>g.toLowerCase()===dest.toLowerCase()))next.push(dest);
+  }
+  return next.join(',')===tags.join(',')?[]:[{f,value:next.join(',')}];
+ });
+}
+function actualiserSgSelection(){
+ const action=document.getElementById('sg-sel-action').value;
+ document.getElementById('sg-sel-old-wrap').style.display=action==='add'?'none':'';
+ document.getElementById('sg-sel-new-wrap').style.display=action==='remove'?'none':'';
+ const n=calculerSgSelection().length;document.getElementById('sg-sel-preview').textContent=n+' fiche(s) seront modifiée(s).';
+ document.getElementById('sg-sel-apply').disabled=!n;
+}
+function appliquerSgSelection(){
+ const changes=calculerSgSelection();if(!changes.length)return;
+ sauvegarderSnapshot('Sous-genres : '+changes.length+' fiche(s)');
+ for(const c of changes)c.f.sousGenres=c.value;
+ sauvegarder();fermerModal('modal-sg-selection');renderCollection();snack('✓ '+changes.length+' fiche(s) modifiée(s)');
+}
 
 // ── GENRE/SOUS-GENRE EN SÉLECTION MULTIPLE ──
 function ouvrirModalGenreSelection(){
