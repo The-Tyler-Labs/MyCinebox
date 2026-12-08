@@ -1,6 +1,6 @@
-// MyCinebox v1.7.125 — gestion globale des sous-genres.
+// MyCinebox v1.7.126 — actions de sous-genres en sélection multiple.
 // Tout se dépose à la racine du dépôt : sw.js + watchlist.js.
-const CACHE_NAME='mycinebox-v1.7.125';
+const CACHE_NAME='mycinebox-v1.7.126';
 const BASE='/MyCinebox/';
 const SHELL=[BASE,BASE+'index.html',BASE+'manifest.json',BASE+'icon-192.png',BASE+'icon-512.png',BASE+'js/ai-connector.js',BASE+'watchlist.js'];
 function isHtmlRequest(req){
