@@ -782,6 +782,14 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <div id="settings-stats" style="font-size:14px;line-height:2"></div>
     </div>
     <div class="settings-section">
+      <h3>🏷️ Gestion des sous-genres</h3>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Renomme un sous-genre dans toutes les fiches ou fusionne-le avec un sous-genre existant.</p>
+      <div class="input-group"><label>Sous-genre actuel</label><select id="sg-global-source" onchange="actualiserSousGenreGlobal()" style="width:100%;padding:10px;background:var(--surface2);color:var(--text)"></select></div>
+      <div class="input-group"><label>Nouveau nom (ou sous-genre existant)</label><input id="sg-global-dest" list="sg-global-options" placeholder="Temps / Univers parallèles" oninput="actualiserSousGenreGlobal()"><datalist id="sg-global-options"></datalist></div>
+      <p id="sg-global-info" style="font-size:13px;color:var(--text2);margin:8px 0" aria-live="polite"></p>
+      <button id="sg-global-apply" class="btn-primary" style="width:100%;padding:10px" onclick="appliquerSousGenreGlobal()" disabled>Renommer / fusionner</button>
+    </div>
+    <div class="settings-section">
       <h3>👁️ Affichage des statuts</h3>
       <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Choisis les listes que tu veux voir dans l’accueil, la collection, les recherches et les sagas.</p>
       <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #333">
@@ -1204,7 +1212,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.122';
+const APP_VERSION='v1.7.123';
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
 // On supprime tout ancien bouton d'ajout qui aurait été injecté dans l'écran Recherche.
@@ -5666,7 +5674,59 @@ function appliquerPolice(val){
   const sl=document.getElementById('font-slider');if(sl) sl.value=n;
 }
 
+function listeSousGenresGlobaux(f){
+  return String(f.sousGenres||'').split(',').map(g=>g.trim()).filter(Boolean);
+}
+function chargerSousGenresGlobaux(){
+  const source=document.getElementById('sg-global-source'), options=document.getElementById('sg-global-options');
+  if(!source||!options)return;
+  const ancien=source.value, dest=document.getElementById('sg-global-dest');
+  const noms=getTousSousGenres();
+  source.replaceChildren(new Option('Choisir un sous-genre',''));
+  options.replaceChildren();
+  for(const g of noms){
+    const n=films.filter(f=>listeSousGenresGlobaux(f).includes(g)).length;
+    source.add(new Option(g+' ('+n+')',g));
+    const o=document.createElement('option');o.value=g;options.appendChild(o);
+  }
+  source.value=noms.includes(ancien)?ancien:'';
+  if(!source.value)dest.value='';
+  actualiserSousGenreGlobal();
+}
+function actualiserSousGenreGlobal(){
+  const source=document.getElementById('sg-global-source').value;
+  const dest=document.getElementById('sg-global-dest').value.trim();
+  const info=document.getElementById('sg-global-info'),btn=document.getElementById('sg-global-apply');
+  const n=source?films.filter(f=>listeSousGenresGlobaux(f).includes(source)).length:0;
+  const valide=!!(n&&dest&&source!==dest&&!dest.includes(','));
+  const fusion=getTousSousGenres().some(g=>g!==source&&g.toLowerCase()===dest.toLowerCase());
+  btn.disabled=!valide;btn.textContent=fusion?'Fusionner':'Renommer';
+  info.textContent=dest.includes(',')?'Les virgules séparent les sous-genres : utilise plutôt un slash.':n?n+' fiche(s) concernée(s). '+(fusion?'Fusion avec un sous-genre existant.':'Les autres sous-genres seront conservés.'):'Sélectionne un sous-genre.';
+}
+function appliquerSousGenreGlobal(){
+  const source=document.getElementById('sg-global-source').value;
+  const saisie=document.getElementById('sg-global-dest').value.trim();
+  if(!source||!saisie||source===saisie||saisie.includes(','))return;
+  const dest=getTousSousGenres().find(g=>g!==source&&g.toLowerCase()===saisie.toLowerCase())||saisie;
+  const cibles=films.filter(f=>listeSousGenresGlobaux(f).includes(source));
+  if(!cibles.length||!confirm('Remplacer « '+source+' » par « '+dest+' » dans '+cibles.length+' fiche(s) ?'))return;
+  for(const f of cibles){
+    let deja=false;
+    f.sousGenres=listeSousGenresGlobaux(f).map(g=>g===source?dest:g).filter(g=>{
+      if(g.toLowerCase()!==dest.toLowerCase())return true;
+      if(deja)return false;
+      deja=true;return true;
+    }).join(',');
+  }
+  sauvegarder();
+  document.getElementById('sg-global-source').value='';
+  document.getElementById('sg-global-dest').value='';
+  chargerSousGenresGlobaux();
+  snack('✓ '+cibles.length+' fiche(s) mise(s) à jour');
+}
+
 function renderSettings(){
+  chargerSousGenresGlobaux();
   document.getElementById('pref-show-card-versions').checked=prefs.showCardVersions!==false;
   const filmsVisibles=films.filter(f=>statutEstVisible(f));
   console.log('[MyCinebox Google]',new Date().toLocaleTimeString(),'renderSettings',{films:films.length,filmsVisibles:filmsVisibles.length,tokenPresent:!!_googleToken});
