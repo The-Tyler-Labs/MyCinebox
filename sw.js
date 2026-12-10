@@ -1,6 +1,6 @@
-// MyCinebox v1.7.126 — actions de sous-genres en sélection multiple.
+// MyCinebox v1.7.127 — actions de sous-genres en sélection multiple.
 // Tout se dépose à la racine du dépôt : sw.js + watchlist.js.
-const CACHE_NAME='mycinebox-v1.7.126';
+const CACHE_NAME='mycinebox-v1.7.127';
 const BASE='/MyCinebox/';
 const SHELL=[BASE,BASE+'index.html',BASE+'manifest.json',BASE+'icon-192.png',BASE+'icon-512.png',BASE+'js/ai-connector.js',BASE+'watchlist.js'];
 function isHtmlRequest(req){
@@ -16,7 +16,7 @@ async function addWatchlist(response){
   // Strip any previous version's injected script to avoid executing 2 controllers.
   html=html.replace(/<script\b[^>]*data-mycinebox-watchlist-v\d+[^>]*><\/script>/gi,'');
   if(!html.includes('data-mycinebox-watchlist-v122')){
-    html=html.replace(/<\/body>/i,'<script data-mycinebox-watchlist-v122 src="/MyCinebox/watchlist.js?v=1.7.122"></script>\n</body>');
+    html=html.replace(/<\/body>/i,'<script data-mycinebox-watchlist-v122 src="/MyCinebox/watchlist.js?v=1.7.127"></script>\n</body>');
   }
   const headers=new Headers(response.headers);headers.delete('content-length');headers.delete('content-encoding');
   return new Response(html,{status:response.status,statusText:response.statusText,headers});
