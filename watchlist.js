@@ -332,8 +332,8 @@ function setup(){if(bound||!document.querySelector('.bottom-nav'))return;bound=t
  // Pour les autres chemins de création de statuts (fusion, import, modification directe),
  // l'onglet les affiche quand même grâce à filmAStatut.
  if(typeof APP_VERSION!=='undefined'){
-  const version=document.getElementById('app-version-label');if(version)version.textContent='v1.7.120';
-  document.title='Vidéothèque v1.7.120';
+  const version=document.getElementById('app-version-label');if(version)version.textContent=typeof APP_VERSION==='string'?APP_VERSION:'v1.7.127';
+  document.title='Vidéothèque '+(typeof APP_VERSION==='string'?APP_VERSION:'v1.7.127');
  }
  if(typeof currentPage!=='undefined'&&currentPage==='a-voir')render();
 }
