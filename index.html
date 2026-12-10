@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vidéothèque">
-<title>MyCinebox v1.7.126</title>
+<title>MyCinebox v1.7.127</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -124,6 +124,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .vu-badge.s-cours{background:rgba(26,60,120,.85);color:#7ab4f5}
 .vu-badge.s-vu{background:rgba(26,92,74,.9);color:#fff}
 .vu-badge.s-critique{background:rgba(120,20,120,.9);color:#f0a0ff}
+.vu-badge.s-critiqueplustard{background:rgba(65,49,105,.9);color:#d5c0ff}
 .vu-badge.s-ccdr{background:rgba(15,70,115,.92);color:#9bd3ff}
 .vu-badge.s-meilleurequalite{background:rgba(0,78,96,.9);color:#7fe7ff}
 .statuts-badges{position:absolute;top:6px;right:6px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:78%}
@@ -256,6 +257,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .vu-btn.s-cours{background:#1a3c78;color:#7ab4f5}
 .vu-btn.s-vu{background:var(--green);color:#fff}
 .vu-btn.s-critique{background:#4a1a4a;color:#f0a0ff}
+.vu-btn.s-critiqueplustard{background:#39305d;color:#d5c0ff}
 .vu-btn.s-ccdr{background:#0f4673;color:#9bd3ff}
 .vu-btn.s-meilleurequalite{background:#064c5a;color:#7fe7ff}
 /* Statut buttons dans détail */
@@ -268,6 +270,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .statut-opt.active.s-cours{background:#1a3c78;color:#7ab4f5;border-color:#2a5aaa}
 .statut-opt.active.s-vu{background:var(--green);color:#fff;border-color:var(--green-light)}
 .statut-opt.active.s-critique{background:#4a1a4a;color:#f0a0ff;border-color:#9040a0}
+.statut-opt.active.s-critiqueplustard{background:#39305d;color:#d5c0ff;border-color:#7965b0}
 .statut-opt.active.s-ccdr{background:#0f4673;color:#9bd3ff;border-color:#3c8dcc}
 .statut-opt.active.s-meilleurequalite{background:#064c5a;color:#7fe7ff;border-color:#2da8bd}
 /* Qualité & Versions */
@@ -463,6 +466,13 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     </div>
     <div class="carousel" id="carousel-critique"></div>
   </div>
+  <div id="home-section-critiqueplustard">
+    <div class="section-header" id="section-header-critiqueplustard">
+      <span class="section-title">⏳ Regarder critiques plus tard</span>
+      <button class="see-all" onclick="goCollectionCatStatut('critiqueplustard')">Voir tout →</button>
+    </div>
+    <div class="carousel" id="carousel-critiqueplustard"></div>
+  </div>
 
   <div id="home-section-ccdr">
     <div class="section-header" id="section-header-ccdr">
@@ -527,6 +537,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <button class="cat-tab" id="ctab-atrouverplustard" onclick="setCatTab('atrouverplustard')" style="background:var(--surface);border:1px solid #333;color:#9ae5cf">🗓️ À trouver plus tard</button>
       <button class="cat-tab" id="ctab-atrouver" onclick="setCatTab('atrouver')" style="background:var(--surface);border:1px solid #333;color:#f5a623">🔍 À trouver</button>
       <button class="cat-tab" id="ctab-acritique" onclick="setCatTab('acritique')" style="background:var(--surface);border:1px solid #333;color:#f0a0ff">🎬 Critiques</button>
+      <button class="cat-tab" id="ctab-acritiqueplustard" onclick="setCatTab('acritiqueplustard')" style="background:var(--surface);border:1px solid #333;color:#d5c0ff">⏳ Critiques plus tards</button>
     </div>
 
     <!-- Genres rapides : les plus présents, liste complète à la demande -->
@@ -546,6 +557,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
           <button class="tag" onclick="setTagFiltre('statut','plustard',this)">⏰ Plus tard</button>
                     <button class="tag" onclick="setTagFiltre('statut','vu',this)">👁 Vus</button>
           <button class="tag" onclick="setTagFiltre('statut','critique',this)">🎬 Regarder critiques</button>
+          <button class="tag" onclick="setTagFiltre('statut','critiqueplustard',this)">⏳ Regarder critiques plus tard</button>
           <button class="tag" onclick="setTagFiltre('statut','ccdr',this)">📀 À prendre CCDR</button>
           <button class="tag" onclick="setTagFiltre('statut','meilleurequalite',this)">🔎 Trouver meilleure qualité</button>
         </div>
@@ -617,6 +629,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
         <button class="sel-btn" onclick="selAction('cours')" style="background:#1a3a1a;color:#6adf6a">▶ En cours</button>
         <button class="sel-btn" onclick="selAction('vu')" style="background:#1a4a2a;color:#2adf8a">👁 Vu</button>
         <button class="sel-btn" onclick="selAction('critique')" style="background:#4a1a4a;color:#f0a0ff">🎬 Critique</button>
+        <button class="sel-btn" onclick="selAction('critiqueplustard')" style="background:#39305d;color:#d5c0ff">⏳ Critiques plus tard</button>
         <button class="sel-btn" onclick="selAction('meilleurequalite')" style="background:#064c5a;color:#7fe7ff">🔎 Meilleure qualité</button>
       </div>
     </div>
@@ -804,6 +817,10 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #333">
         <span>🎬 Afficher Regarder critiques</span>
         <input type="checkbox" id="pref-show-critique" onchange="setAfficherStatut('critique',this.checked)" style="width:20px;height:20px;accent-color:var(--green)">
+      </label>
+      <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #333">
+        <span>⏳ Afficher Regarder critiques plus tard</span>
+        <input type="checkbox" id="pref-show-critiqueplustard" onchange="setAfficherStatut('critiqueplustard',this.checked)" style="width:20px;height:20px;accent-color:var(--green)">
       </label>
       <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0">
         <span>📀 Afficher À prendre CCDR</span>
@@ -1041,6 +1058,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <button class="btn" data-statut-action="cours" onclick="actionRapide('cours')" style="background:#1a3a1a;color:#6adf6a;text-align:left;padding:10px 14px;font-size:13px">▶ En cours</button>
       <button class="btn" data-statut-action="vu" onclick="actionRapide('vu')" style="background:#1a4a2a;color:#2adf8a;text-align:left;padding:10px 14px;font-size:13px">👁 Vu</button>
       <button class="btn" data-statut-action="critique" onclick="actionRapide('critique')" style="background:#4a1a4a;color:#f0a0ff;text-align:left;padding:10px 14px;font-size:13px">🎬 Regarder critiques</button>
+      <button class="btn" data-statut-action="critiqueplustard" onclick="actionRapide('critiqueplustard')" style="background:#39305d;color:#d5c0ff;text-align:left;padding:10px 14px;font-size:13px">⏳ Regarder critiques plus tard</button>
       <button class="btn" data-statut-action="ccdr" onclick="actionRapide('ccdr')" style="background:#0f4673;color:#9bd3ff;text-align:left;padding:10px 14px;font-size:13px">📀 À prendre CCDR</button>
       <button class="btn" data-statut-action="meilleurequalite" onclick="actionRapide('meilleurequalite')" style="background:#064c5a;color:#7fe7ff;text-align:left;padding:10px 14px;font-size:13px">🔎 Trouver meilleure qualité</button>
     </div>
@@ -1223,7 +1241,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.126';
+const APP_VERSION='v1.7.127';
 document.title='MyCinebox '+APP_VERSION;
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
@@ -1358,7 +1376,7 @@ function normaliserStatut(statut){
     'plustard':'plustard','aplustard':'plustard','watchlater':'plustard',
     'cours':'cours','encours':'cours','watching':'cours',
     'vu':'vu','vus':'vu','regarde':'vu','regardes':'vu','watched':'vu',
-    'critique':'critique','critiques':'critique','regardercritique':'critique','regardercritiques':'critique',
+    'critique':'critique','critiques':'critique','regardercritique':'critique','regardercritiques':'critique','critiqueplustard':'critiqueplustard','critiquesplustard':'critiqueplustard','regardercritiquesplustard':'critiqueplustard','regardercritiqueplustard':'critiqueplustard',
     'ccdr':'ccdr','aprendreccdr':'ccdr','aprendresurccdr':'ccdr','prendreccdr':'ccdr','prendresurccdr':'ccdr',
     'meilleurequalite':'meilleurequalite','trouvermeilleurequalite':'meilleurequalite'
   };
@@ -1550,11 +1568,12 @@ function lireVisibiliteStatuts(){
     trouver: typeof stored.trouver==='boolean' ? stored.trouver : true,
     trouverplustard: typeof stored.trouverplustard==='boolean' ? stored.trouverplustard : true,
     critique: typeof stored.critique==='boolean' ? stored.critique : true,
+    critiqueplustard: typeof stored.critiqueplustard==='boolean' ? stored.critiqueplustard : true,
     ccdr: typeof stored.ccdr==='boolean' ? stored.ccdr : true
   };
 }
 function ecrireVisibiliteStatuts(vis){
-  const propre={trouver:!!vis.trouver,trouverplustard:!!vis.trouverplustard,critique:!!vis.critique,ccdr:!!vis.ccdr};
+  const propre={trouver:!!vis.trouver,trouverplustard:!!vis.trouverplustard,critique:!!vis.critique,critiqueplustard:!!vis.critiqueplustard,ccdr:!!vis.ccdr};
   try{localStorage.setItem(STATUS_VISIBILITY_KEY,JSON.stringify(propre));}catch(e){}
   // Compatibilité avec les anciennes préférences, sans les utiliser comme source principale.
   prefs.showTrouver=propre.trouver;
@@ -1597,6 +1616,7 @@ function statutEstVisible(statutOuFilm){
     if(statut==='trouver') return vis.trouver;
     if(statut==='trouverplustard') return vis.trouverplustard;
     if(statut==='critique') return vis.critique;
+    if(statut==='critiqueplustard') return vis.critiqueplustard;
     if(statut==='ccdr') return vis.ccdr;
     return true;
   }
@@ -1608,13 +1628,14 @@ function statutEstVisible(statutOuFilm){
     if(statut==='trouver') return vis.trouver;
     if(statut==='trouverplustard') return vis.trouverplustard;
     if(statut==='critique') return vis.critique;
+    if(statut==='critiqueplustard') return vis.critiqueplustard;
     if(statut==='ccdr') return vis.ccdr;
     return true;
   });
 }
 function appliquerVisibiliteAccueil(){
   const vis=lireVisibiliteStatuts();
-  for(const statut of ['trouver','trouverplustard','critique','ccdr']){
+  for(const statut of ['trouver','trouverplustard','critique','critiqueplustard','ccdr']){
     const visible=!!vis[statut];
     const section=document.getElementById('home-section-'+statut);
     if(!section) continue;
@@ -1634,7 +1655,7 @@ function setAfficherStatut(statut,visible){
   renderHome();
   appliquerVisibiliteAccueil();
   if(typeof renderCollection==='function') renderCollection();
-  const libelles={trouver:'À trouver',trouverplustard:'À trouver plus tard',critique:'Regarder critiques',ccdr:'À prendre CCDR'};
+  const libelles={trouver:'À trouver',trouverplustard:'À trouver plus tard',critique:'Regarder critiques',critiqueplustard:'Regarder critiques plus tard',ccdr:'À prendre CCDR'};
   snack((visible?'✓ Affiché : ':'✓ Masqué : ')+(libelles[statut]||statut));
 }
 function nouvelIdentifiantFiche(occupes){
@@ -1901,6 +1922,21 @@ function renderHome(){
           +'</div>';
       }).join('');
   }
+  // Carousel Regarder critiquesPlusTard
+  const critiquesPlusTard=[...films].filter(f=>filmAStatut(f,'critiqueplustard')).sort((a,b)=>(b.dateAjout||0)-(a.dateAjout||0)).slice(0,15);
+  const elCritiquePlusTard=document.getElementById('carousel-critiqueplustard');
+  if(elCritiquePlusTard){
+    elCritiquePlusTard.innerHTML=critiquesPlusTard.length===0
+      ?'<p style="color:var(--text2);font-size:13px;padding:8px 0">Aucun titre dont les critiques sont à regarder plus tard</p>'
+      :critiquesPlusTard.map(f=>{
+        const cat=CATS[f.categorie]||CATS.films;
+        return '<div class="carousel-card" onclick="ouvrirDetail('+f.id+')">'
+          +'<img src="'+(f.affichePath||'')+'" onerror="this.src=\'\';this.style.background=\'var(--green-dark)\'" alt="">'
+          +'<div class="cc-title">'+esc(f.titre)+'</div>'
+          +'<div class="cc-cat">'+cat.icon+' '+(f.dateSortie||'').slice(0,4)+'</div>'
+          +'</div>';
+      }).join('');
+  }
 
   // Carousel À prendre CCDR
   const ccdr=[...films].filter(f=>filmAStatut(f,'ccdr')).sort((a,b)=>(b.dateAjout||0)-(a.dateAjout||0)).slice(0,15);
@@ -2130,6 +2166,7 @@ function renderQuickGenres(){
   else if(catTab==='atrouver') src=films.filter(f=>filmAStatut(f,'trouver'));
   else if(catTab==='atrouverplustard') src=films.filter(f=>filmAStatut(f,'trouverplustard'));
   else if(catTab==='acritique') src=films.filter(f=>filmAStatut(f,'critique'));
+  else if(catTab==='acritiqueplustard') src=films.filter(f=>filmAStatut(f,'critiqueplustard'));
   else if(catTab==='avoir') src=films.filter(f=>filmAStatut(f,'avoir'));
   else if(catTab==='plustard') src=films.filter(f=>filmAStatut(f,'plustard'));
   else src=films;
@@ -2339,13 +2376,14 @@ function calculerCollection(){
       if(catTab==='atrouverplustard'&&(!filmAStatut(f,'trouverplustard')||(tagFiltres.catFilter!==''&&f.categorie!==tagFiltres.catFilter))) return false;
        if(catTab==='atrouver'&&(!filmAStatut(f,'trouver')||(tagFiltres.catFilter!==''&&f.categorie!==tagFiltres.catFilter))) return false;
       if(catTab==='acritique'&&(!filmAStatut(f,'critique')||(tagFiltres.catFilter!==''&&f.categorie!==tagFiltres.catFilter))) return false;
+      if(catTab==='acritiqueplustard'&&(!filmAStatut(f,'critiqueplustard')||(tagFiltres.catFilter!==''&&f.categorie!==tagFiltres.catFilter))) return false;
       if(catTab==='avoir'&&!filmAStatut(f,'avoir')) return false;
       if(catTab==='plustard'&&!filmAStatut(f,'plustard')) return false;
       // Animation : afficher tout ce qui a catégorie animation OU genre Animation
       if(catTab==='animation'){
         const estAnimation=f.categorie==='animation'||(f.genres||'').toLowerCase().split(',').map(g=>g.trim()).includes('animation');
         if(!estAnimation) return false;
-      } else if(!['tous','atrouver','atrouverplustard','acritique','avoir','plustard'].includes(catTab)&&f.categorie!==catTab) return false;
+      } else if(!['tous','atrouver','atrouverplustard','acritique','acritiqueplustard','avoir','plustard'].includes(catTab)&&f.categorie!==catTab) return false;
       // Les statuts spéciaux restent visibles dans Collection lorsque leur option
       // d'affichage est activée dans les Paramètres. Leur masquage est déjà géré
       // au début du filtre par statutEstVisible(f).
@@ -2396,7 +2434,7 @@ function calculerCollection(){
   _listeFiltreCourante=liste;
 
   // Mini-tabs catégorie pour atrouver/acritique
-  if(!rechercheGlobale&&(catTab==='atrouver'||catTab==='atrouverplustard'||catTab==='acritique')){
+  if(!rechercheGlobale&&(catTab==='atrouver'||catTab==='atrouverplustard'||catTab==='acritique'||catTab==='acritiqueplustard')){
     const cats=['','films','series','spectacles','documentaires','theatre','animation','humour'];
     const catLabels={'':'Tout','films':'🎬','series':'📺','spectacles':'🎭','documentaires':'🎥','theatre':'🎪','animation':'🎨','humour':'😂'};
     const catTabsEl=document.getElementById('cat-filter-tabs');
@@ -2412,7 +2450,7 @@ function calculerCollection(){
   }
 
   const actifs=[];
-  const statutLabels={trouver:'🔍 À trouver',trouverplustard:'🗓️ À trouver plus tard',avoir:'📋 À voir',plustard:'⏰ Plus tard',cours:'▶️ En cours',vu:'👁 Vus',critique:'🎬 Critiques',ccdr:'📀 À prendre CCDR',meilleurequalite:'🔎 Trouver meilleure qualité'};
+  const statutLabels={trouver:'🔍 À trouver',trouverplustard:'🗓️ À trouver plus tard',avoir:'📋 À voir',plustard:'⏰ Plus tard',cours:'▶️ En cours',vu:'👁 Vus',critique:'🎬 Critiques',critiqueplustard:'⏳ Regarder critiques plus tard',ccdr:'📀 À prendre CCDR',meilleurequalite:'🔎 Trouver meilleure qualité'};
   if(rechercheGlobale) actifs.push('🔎 Recherche dans toute la médiathèque');
   if(tagFiltres.statut!=='tous') actifs.push(statutLabels[tagFiltres.statut]||tagFiltres.statut);
   if(tagFiltres.decennie&&tagFiltres.decennie.size>0) actifs.push('Décennie: '+[...tagFiltres.decennie].join(', '));
@@ -2430,10 +2468,10 @@ function calculerCollection(){
 
   const grid=document.getElementById('coll-grid');
   const empty=document.getElementById('coll-empty');
-  const nbColl=liste.filter(f=>!filmAStatut(f,'trouver')&&!filmAStatut(f,'trouverplustard')&&!filmAStatut(f,'critique')&&!filmAStatut(f,'ccdr')).length;
+  const nbColl=liste.filter(f=>!filmAStatut(f,'trouver')&&!filmAStatut(f,'trouverplustard')&&!filmAStatut(f,'critique')&&!filmAStatut(f,'critiqueplustard')&&!filmAStatut(f,'ccdr')).length;
   const totalTxt=rechercheGlobale
     ?liste.length+' résultat(s) dans toute la médiathèque'
-    :(catTab==='atrouver'||catTab==='atrouverplustard'||catTab==='acritique'?liste.length+' élément(s)':nbColl+' élément(s)'+(liste.length!==nbColl?' (+'+( liste.length-nbColl)+' hors collection)':''));
+    :(catTab==='atrouver'||catTab==='atrouverplustard'||catTab==='acritique'||catTab==='acritiqueplustard'?liste.length+' élément(s)':nbColl+' élément(s)'+(liste.length!==nbColl?' (+'+( liste.length-nbColl)+' hors collection)':''));
   document.getElementById('coll-count').textContent=totalTxt;
   if(liste.length===0){grid.innerHTML='';empty.style.display='block';}
   else{
@@ -2444,7 +2482,7 @@ function calculerCollection(){
 }
 
 function statutInfo(s){
-  const m={trouver:{cls:'s-trouver',label:'🔍 À trouver'},trouverplustard:{cls:'s-trouverplustard',label:'🗓️ À trouver plus tard'},avoir:{cls:'s-avoir',label:'📋 À voir'},plustard:{cls:'s-plustard',label:'⏰ Plus tard'},cours:{cls:'s-cours',label:'▶ En cours'},vu:{cls:'s-vu',label:'👁 Vu'},critique:{cls:'s-critique',label:'🎬 Regarder critiques'},ccdr:{cls:'s-ccdr',label:'📀 À prendre CCDR'},meilleurequalite:{cls:'s-meilleurequalite',label:'🔎 Trouver meilleure qualité'}};
+  const m={trouver:{cls:'s-trouver',label:'🔍 À trouver'},trouverplustard:{cls:'s-trouverplustard',label:'🗓️ À trouver plus tard'},avoir:{cls:'s-avoir',label:'📋 À voir'},plustard:{cls:'s-plustard',label:'⏰ Plus tard'},cours:{cls:'s-cours',label:'▶ En cours'},vu:{cls:'s-vu',label:'👁 Vu'},critique:{cls:'s-critique',label:'🎬 Regarder critiques'},critiqueplustard:{cls:'s-critiqueplustard',label:'⏳ Regarder critiques plus tard'},ccdr:{cls:'s-ccdr',label:'📀 À prendre CCDR'},meilleurequalite:{cls:'s-meilleurequalite',label:'🔎 Trouver meilleure qualité'}};
   return m[s]||{cls:'s-vide',label:'—'};
 }
 
@@ -3185,7 +3223,7 @@ function selAction(action){
 }
 
 
-const STATUTS=['','trouver','trouverplustard','avoir','plustard','cours','vu','critique','ccdr','meilleurequalite'];
+const STATUTS=['','trouver','trouverplustard','avoir','plustard','cours','vu','critique','critiqueplustard','ccdr','meilleurequalite'];
 
 // ── TRAILERS TMDB ──
 // Les séries et les films utilisent la même règle : français en priorité,
@@ -5837,8 +5875,9 @@ window.addEventListener('popstate', (e)=>{
   const cours=films.filter(f=>filmAStatut(f,'cours')).length;
   const meilleureQualite=films.filter(f=>filmAStatut(f,'meilleurequalite')).length;
   const critique=films.filter(f=>filmAStatut(f,'critique')).length;
+  const critiqueplustard=films.filter(f=>filmAStatut(f,'critiqueplustard')).length;
   const ccdr=films.filter(f=>filmAStatut(f,'ccdr')).length;
-  const nonPossedes=new Set(['trouver','critique','ccdr']);
+  const nonPossedes=new Set(['trouver','critique','critiqueplustard','ccdr']);
   const possedes=films.filter(f=>{const ss=getFilmStatuts(f);return ss.length===0||ss.some(st=>!nonPossedes.has(st));});
   const bycat=['films','series','spectacles','documentaires','theatre','animation'].map(c=>{
     const n=possedes.filter(f=>f.categorie===c).length;
@@ -5853,12 +5892,13 @@ window.addEventListener('popstate', (e)=>{
     '<div style="display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;margin-bottom:14px">'
     +'<div><strong>Total fiches :</strong> '+films.length+'</div>'
     +'<div><strong>💿 Total possédé :</strong> '+possedes.length+'</div>'
-    +'<div>🔍 À trouver : '+trouver+'</div><div>🎬 Regarder critiques : '+critique+'</div><div>📀 À prendre CCDR : '+ccdr+'</div><div>📋 À voir : '+avoir+'</div><div>▶️ En cours : '+cours+'</div><div>👁 Vus : '+vus+'</div><div>🔎 Trouver meilleure qualité : '+meilleureQualite+'</div>'
+    +'<div>🔍 À trouver : '+trouver+'</div><div>🎬 Regarder critiques : '+critique+'</div><div>⏳ Regarder critiques plus tard : '+critiqueplustard+'</div><div>📀 À prendre CCDR : '+ccdr+'</div><div>📋 À voir : '+avoir+'</div><div>▶️ En cours : '+cours+'</div><div>👁 Vus : '+vus+'</div><div>🔎 Trouver meilleure qualité : '+meilleureQualite+'</div>'
     +'</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 22px">'+bycat+'</div>'+backupInfo;
   const visStatuts=lireVisibiliteStatuts();
   const prefTrouver=document.getElementById('pref-show-trouver');if(prefTrouver) prefTrouver.checked=visStatuts.trouver;
   const prefTrouverPlusTard=document.getElementById('pref-show-trouverplustard');if(prefTrouverPlusTard) prefTrouverPlusTard.checked=visStatuts.trouverplustard;
   const prefCritique=document.getElementById('pref-show-critique');if(prefCritique) prefCritique.checked=visStatuts.critique;
+  const prefCritiquePlusTard=document.getElementById('pref-show-critiqueplustard');if(prefCritiquePlusTard) prefCritiquePlusTard.checked=visStatuts.critiqueplustard;
   const prefCcdr=document.getElementById('pref-show-ccdr');if(prefCcdr) prefCcdr.checked=visStatuts.ccdr;
   const tmdbKey=ensureTmdbApiKey();
   const keyInput=document.getElementById('api-key-input');
