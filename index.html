@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vidéothèque">
-<title>MyCinebox v1.7.127</title>
+<title>MyCinebox v1.7.128</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -105,6 +105,17 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 
 /* FILM GRID */
 .films-grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:8px}
+/* Navigation rapide : uniquement sur la collection. */
+#coll-jump[hidden]{display:none}
+#coll-jump{position:fixed;z-index:96;bottom:var(--coll-nav-height,60px);left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 12px));box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:5px 8px;background:var(--surface);color:var(--text);border:1px solid var(--surface2);border-radius:12px 12px 0 0;box-shadow:0 -2px 10px #0003}
+#coll-jump button{flex:none;min-width:36px;height:36px;padding:0 6px;border:1px solid var(--surface2);border-radius:8px;background:var(--surface2);color:var(--text);font-size:13px;cursor:pointer;touch-action:manipulation}
+#coll-jump button:disabled{opacity:.35;cursor:default}
+#coll-jump-position{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:center}
+#coll-jump-range{flex:1;min-width:36px;margin:0;accent-color:var(--green-light);cursor:pointer;height:32px}
+#page-collection.coll-jump-visible{padding-bottom:60px}
+body.collection-jump-active #undo-bar,body.collection-jump-active .snack{bottom:calc(var(--coll-nav-height,60px) + 56px)!important}
+@media(max-width:480px){#coll-jump{gap:4px;padding:4px 5px}#coll-jump button{min-width:32px;padding:0 4px}#coll-jump-position{font-size:11px}}
+
 .film-card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .film-card{background:var(--surface);border-radius:12px;overflow:hidden;cursor:pointer;position:relative;display:flex;flex-direction:column}
 .film-card .poster-wrap{position:relative;width:100%;padding-top:150%;overflow:hidden;background:var(--green-dark)}
@@ -643,6 +654,14 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     <div id="cat-filter-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
     <div class="films-grid" id="coll-grid"></div>
     <div class="empty" id="coll-empty" style="display:none">Aucun contenu trouvé.</div>
+    <div id="coll-jump" role="group" aria-label="Navigation rapide dans la collection" hidden>
+      <button type="button" id="coll-jump-first" title="Début" aria-label="Première fiche" onclick="sauterCollection(0)">⏮</button>
+      <button type="button" id="coll-jump-prev" title="Reculer de 100 fiches" onclick="sauterCollection(positionCollection()-100)">−100</button>
+      <span id="coll-jump-position">1 / 1</span>
+      <input type="range" id="coll-jump-range" min="1" max="1" value="1" aria-label="Position dans la collection" oninput="previsualiserPositionCollection(this.value)" onchange="sauterCollection(Number(this.value)-1)">
+      <button type="button" id="coll-jump-next" title="Avancer de 100 fiches" onclick="sauterCollection(positionCollection()+100)">+100</button>
+      <button type="button" id="coll-jump-last" title="Fin" aria-label="Dernière fiche" onclick="sauterCollection(_collectionBatch.items.length-1)">⏭</button>
+    </div>
   </div>
 </div>
 
@@ -1241,7 +1260,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 </script>
 <script>
 const DB_KEY='videotheque_films', PREFS_KEY='videotheque_prefs';
-const APP_VERSION='v1.7.127';
+const APP_VERSION='v1.7.128';
 document.title='MyCinebox '+APP_VERSION;
 
 // Le bouton + d'ajout doit rester uniquement dans Collection, entre la recherche locale et ⚙️.
@@ -1315,6 +1334,8 @@ let _collectionRenderCache=null;
 let _collectionFiltersCache=null;
 let _collectionBatch=null;
 let _collectionRestoreCount=0;
+let _collectionJumpFrame=0,_collectionJumpPreview=false;
+let _collectionSavedPosition=null;
 const COLLECTION_BATCH_SIZE=36;
 const _bannerTrackHtml=new WeakMap();
 let _bannerUiRevision=-1;
@@ -1783,6 +1804,9 @@ function toggleFabAjout(){
 
 function rememberPageScroll(page){
   if(page&&page!=='detail') pageScrollPositions[page]=window.scrollY||0;
+  if(page==='collection'&&_collectionBatch){
+    _collectionSavedPosition={key:cleFiltresCollection(false),index:positionCollection(),scroll:window.scrollY||0};
+  }
 }
 
 function goPage(p,opts={}){
@@ -1804,6 +1828,7 @@ function goPage(p,opts={}){
   const navEl=document.getElementById('nav-'+p);
   if(navEl) navEl.classList.add('active');
   currentPage=p;
+  majNavigationCollection();
   updateFab();
   if(p==='home'){renderHome();requestAnimationFrame(()=>appliquerVisibiliteAccueil());setTimeout(()=>appliquerVisibiliteAccueil(),60);}
   if(p==='collection'){
@@ -1814,7 +1839,12 @@ function goPage(p,opts={}){
   if(p==='visionnages') renderVisionnagesGlobal();
   if(p==='notes') loadNotes();
 
-  if(comingFromDetail && pageScrollPositions[p]!==undefined){
+  if(p==='collection'&&_collectionSavedPosition&&_collectionSavedPosition.key===cleFiltresCollection(false)&&!opts.keepScroll){
+    const saved=_collectionSavedPosition;
+    if(_collectionBatch&&saved.index>=_collectionBatch.cursor)chargerSuiteCollection(_collectionBatch,saved.index+1+COLLECTION_BATCH_SIZE);
+    window.scrollTo(0,saved.scroll);
+    programmerMajNavigationCollection();
+  }else if(comingFromDetail && pageScrollPositions[p]!==undefined){
     setTimeout(()=>window.scrollTo(0,pageScrollPositions[p]||0),60);
   }else if(!opts.keepScroll){
     window.scrollTo(0,0);
@@ -2251,13 +2281,15 @@ function cleFiltresCollection(avecSelection=true){
 function arreterChargementCollection(){
   _collectionBatch?.observer?.disconnect();
   _collectionBatch=null;
+  _collectionJumpPreview=false;
   document.getElementById('collection-suite')?.remove();
+  majNavigationCollection();
 }
 function afficherGrilleCollection(items,prefix='',renderer=itemCard){
   arreterChargementCollection();
   const grid=document.getElementById('coll-grid');
   grid.style.display='grid';grid.innerHTML=prefix;
-  const batch={items,renderer,cursor:0,observer:null};
+  const batch={items,renderer,cursor:0,observer:null,prefixCount:grid.children.length};
   _collectionBatch=batch;
   const suite=document.createElement('button');
   suite.id='collection-suite';suite.type='button';suite.className='btn';
@@ -2265,7 +2297,8 @@ function afficherGrilleCollection(items,prefix='',renderer=itemCard){
   suite.onclick=()=>chargerSuiteCollection(batch);
   grid.after(suite);
   chargerSuiteCollection(batch);
-  while(batch.cursor<Math.min(_collectionRestoreCount,items.length))chargerSuiteCollection(batch);
+  if(batch.cursor<_collectionRestoreCount)chargerSuiteCollection(batch,_collectionRestoreCount);
+  majNavigationCollection();
   if(batch.cursor<items.length&&typeof IntersectionObserver==='function'){
     batch.observer=new IntersectionObserver(entries=>{
       if(_collectionBatch===batch&&currentPage==='collection'&&entries.some(e=>e.target===suite&&e.isIntersecting))chargerSuiteCollection(batch);
@@ -2273,26 +2306,106 @@ function afficherGrilleCollection(items,prefix='',renderer=itemCard){
     batch.observer.observe(suite);
   }
 }
-function chargerSuiteCollection(batch=_collectionBatch){
-  if(!batch||batch!==_collectionBatch)return;
-  const end=Math.min(batch.cursor+COLLECTION_BATCH_SIZE,batch.items.length);
+function chargerSuiteCollection(batch=_collectionBatch,jusqua=0){
+  if(!batch||batch!==_collectionBatch||batch.cursor>=batch.items.length)return;
+  const end=Math.min(Math.max(batch.cursor+COLLECTION_BATCH_SIZE,jusqua),batch.items.length);
   const html=batch.items.slice(batch.cursor,end).map(batch.renderer).join('');
   document.getElementById('coll-grid').insertAdjacentHTML('beforeend',html);
   batch.cursor=end;
   const suite=document.getElementById('collection-suite');
   if(end>=batch.items.length){suite?.remove();batch.observer?.disconnect();}
   else if(suite)suite.textContent='Afficher la suite · '+end+' / '+batch.items.length;
+  programmerMajNavigationCollection();
 }
+function positionCollection(){
+  const batch=_collectionBatch,grid=document.getElementById('coll-grid');
+  if(!batch||!batch.cursor||!grid)return 0;
+  const scroller=document.scrollingElement||document.documentElement;
+  if(batch.cursor===batch.items.length&&window.scrollY>0&&window.scrollY+window.innerHeight>=scroller.scrollHeight-3)return batch.items.length-1;
+  const sticky=document.getElementById('coll-sticky');
+  const y=Math.max(0,sticky?.getBoundingClientRect().bottom||0)+6;
+  // Les cartes d'une ligne ont la même hauteur (grille CSS). Recherche de la
+  // première carte non masquée par les filtres collants, sans parcourir tout le DOM.
+  let lo=0,hi=batch.cursor-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    const card=grid.children[batch.prefixCount+mid];
+    if(card&&card.getBoundingClientRect().bottom<=y)lo=mid+1;else hi=mid;
+  }
+  return lo;
+}
+function previsualiserPositionCollection(value){
+  _collectionJumpPreview=true;
+  const total=_collectionBatch?.items.length||0;
+  document.getElementById('coll-jump-position').textContent=Number(value).toLocaleString('fr-FR')+' / '+total.toLocaleString('fr-FR');
+}
+function majNavigationCollection(){
+  const bar=document.getElementById('coll-jump');
+  if(!bar)return;
+  const total=_collectionBatch?.items.length||0;
+  const visible=total>1;
+  bar.hidden=!visible;
+  document.getElementById('page-collection').classList.toggle('coll-jump-visible',visible);
+  const active=visible&&currentPage==='collection';
+  document.body.classList.toggle('collection-jump-active',active);
+  if(!active)return;
+  const nav=document.querySelector('.bottom-nav');
+  if(nav)document.body.style.setProperty('--coll-nav-height',Math.ceil(nav.getBoundingClientRect().height)+'px');
+  const range=document.getElementById('coll-jump-range'),index=positionCollection();
+  range.max=String(total);
+  if(!_collectionJumpPreview){
+    range.value=String(index+1);
+    const label=(index+1).toLocaleString('fr-FR')+' / '+total.toLocaleString('fr-FR');
+    document.getElementById('coll-jump-position').textContent=label;
+    range.setAttribute('aria-valuetext',label);
+  }
+  document.getElementById('coll-jump-first').disabled=index===0;
+  document.getElementById('coll-jump-prev').disabled=index===0;
+  document.getElementById('coll-jump-next').disabled=index>=total-1;
+  document.getElementById('coll-jump-last').disabled=index>=total-1;
+}
+function programmerMajNavigationCollection(){
+  if(_collectionJumpFrame)return;
+  _collectionJumpFrame=requestAnimationFrame(()=>{_collectionJumpFrame=0;majNavigationCollection();});
+}
+function sauterCollection(index){
+  _collectionJumpPreview=false;
+  const batch=_collectionBatch;
+  if(!batch||!batch.items.length||currentPage!=='collection')return;
+  index=Math.max(0,Math.min(batch.items.length-1,Math.round(Number(index)||0)));
+  // Charger directement jusqu'à la cible + une marge, en un seul ajout DOM.
+  // La navigation normale et le chargement automatique restent inchangés.
+  const end=Math.min(batch.items.length,index+1+COLLECTION_BATCH_SIZE*2);
+  if(batch.cursor<end)chargerSuiteCollection(batch,end);
+  const grid=document.getElementById('coll-grid');
+  const card=grid.children[batch.prefixCount+index];
+  if(!card)return;
+  if(index===batch.items.length-1){
+    window.scrollTo(0,document.documentElement.scrollHeight);
+  }else{
+    const sticky=document.getElementById('coll-sticky');
+    window.scrollTo(0,Math.max(0,window.scrollY+card.getBoundingClientRect().top-(sticky?.offsetHeight||0)-4));
+  }
+  majNavigationCollection();
+  programmerMajNavigationCollection();
+}
+window.addEventListener('scroll',programmerMajNavigationCollection,{passive:true});
+window.addEventListener('resize',programmerMajNavigationCollection);
+if(typeof ResizeObserver==='function')new ResizeObserver(programmerMajNavigationCollection).observe(document.querySelector('.bottom-nav'));
+document.getElementById('coll-jump-range').addEventListener('pointercancel',()=>{_collectionJumpPreview=false;majNavigationCollection();});
+
 function renderCollection(){
   renderQuickSousGenres();
   if(reparerIdentifiantsFiches())sauvegarderCollectionIndexedDB(JSON.stringify(films)).catch(e=>console.error('Réparation locale non enregistrée',e));
   const key=cleFiltresCollection();
   const cache=_collectionRenderCache;
-  if(cache&&cache.films===films&&cache.length===films.length&&cache.revision===_collectionUiRevision&&cache.key===key){renderSuggestedBanners();return;}
+  if(cache&&cache.films===films&&cache.length===films.length&&cache.revision===_collectionUiRevision&&cache.key===key){renderSuggestedBanners();programmerMajNavigationCollection();return;}
   const viewKey=cleFiltresCollection(false);
   _collectionRestoreCount=cache&&cache.viewKey===viewKey?(_collectionBatch?.cursor||0):0;
   arreterChargementCollection();
   calculerCollection();
+  if(cache&&cache.viewKey!==viewKey&&currentPage==='collection'&&window.scrollY>document.getElementById('coll-grid').offsetTop)window.scrollTo(0,0);
+  programmerMajNavigationCollection();
   _collectionRenderCache={films,length:films.length,revision:_collectionUiRevision,key:cleFiltresCollection(),viewKey:cleFiltresCollection(false)};
 }
 function buildFiltresDynamiques(){
@@ -3652,7 +3765,7 @@ function afficherDetail(f){
   document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
   document.getElementById('page-detail').classList.add('active');
   document.getElementById('fab-btn').style.display='none';
-  currentPage='detail';window.scrollTo(0,0);
+  currentPage='detail';majNavigationCollection();window.scrollTo(0,0);
 }
 
 function changerCategorie(id,cat){
